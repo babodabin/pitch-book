@@ -1288,6 +1288,15 @@ return {
   let absCross=null;    // ABS 자동 판정 — 존 앞면(플레이트) 통과 지점 {X,Y,strike}
   let cmp=null;         // 옆 뷰 비교 대상 구종 (null=비교 안 함)
   let dexAim=null;      // 타자 시점에서 고른 위치 {x,z} (null=구종 기본 코스). 존을 누르면 거기로 던짐
+  let catchFx=null;     // 포수가 잡은 순간 {t0,X,Y,power,seed}
+  let kickFx=null;      // 잡는·맞는 순간 화면 울림 {t0,amp}
+  let relFx=0;          // 릴리스 시각 (투수 동작·릴리스 섬광의 기준)
+  let pathColor=null, pathT=0.4;   // 이 궤적을 그린 구종의 색·도달 시간 (칩을 바꿔도 남은 궤적은 그대로)
+  let mittLast=null;    // 미트 마지막 위치·투명도 (부드럽게 사라지게)
+  let mittHide=false;   // 게임: 다음 공 자리를 고르면 잡고 있던 미트를 치움
+  const MITT_R=0.105;   // 미트 반지름 (m)
+  const REDUCE_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function smooth(x){ x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }
 
 
   // 학습 모드는 단순 감속이 아니라 구종의 핵심 변화 구간을 설명한다.
@@ -1446,6 +1455,8 @@ return {
     path=[];
     pathDone=false;
     absCross=null;
+    catchFx=null; mittHide=false;
+    relFx=throwT; pathColor=cur.color; pathT=flightT(cur);
   }
 
   function flightDur(){
@@ -1532,9 +1543,8 @@ return {
     const e=t-throwT;
     if(e<0) return null;
     const dur=flightDur();
-    const over = mode==='real' ? 1.10 : 1.0;
     const raw=e/dur;
-    if(raw>over) return 'done';
+    if(raw>1) return 'done';     // 플레이트 = 포수 미트. 거기서 잡힌다
     if(mode==='real') return raw;
 
     // 학습 타임라인: 출발 → 변화 시작 → 홈 앞 결정 구간을 차례로 천천히 본다.
@@ -1582,7 +1592,7 @@ return {
     const a=proj(w.X0,w.Y0,dC), b=proj(w.X,w.Y,dC);
     const dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy);
     if(tN>0.28 && len>2.2){
-      const scale=Math.min(2.3,Math.max(1.25,22/len));
+      const scale = tN>=1 ? Math.max(1,22/len) : Math.min(2.3,Math.max(1.25,22/len));   // 도착 뒤엔 빈 공 → 실제 공까지 정확히
       drawArrow(a.x,a.y,a.x+dx*scale,a.y+dy*scale,cur.color);
       ctx.fillStyle=cur.color; ctx.font='800 11px -apple-system,sans-serif';
       const lbl='회전이 만든 이동', lw=ctx.measureText(lbl).width;
@@ -1746,19 +1756,27 @@ return {
     ctx.lineTo(pTip.x,pTip.y); ctx.lineTo(pML.x,pML.y); ctx.closePath();
     ctx.stroke();
 
-    // 포수 미트 — 목표 코스에 타깃을 대고 기다림 (공이 '어디로 가는지' 공간 단서)
-    drawMitt();
+    // 공 진행 상태 — 미트가 공을 따라가야 해서 먼저 구한다
+    const rel=releaseT(t);
+    if(rel==='done' && !pathDone){ pathDone=true; startCatch(t); }   // 도착 = 포수가 잡는 순간
+
+    // 포수 미트 — 목표 코스에 대고 기다리다가, 공이 오면 실제 도착점으로 따라가 잡는다
+    const mp=mittPose(t, rel);
+    drawMittBody(mp);
+    if(view==='game') drawAimMark();   // 게임: 노린 점 (미트 위에 보이게)
 
     // ── 타자 실루엣 (좌/우타석 위치 표시) ──
     // 우타자는 3루쪽(화면 왼쪽, X음수), 좌타자는 1루쪽(화면 오른쪽, X양수). 게임은 타자 몸을 안 그림 (기획)
     if(view!=='game') drawBatter();
 
-    // 공
-    const rel=releaseT(t);
+    drawReleaseFlash(t);
 
     // ── 영구 궤적: 도착했어도 path가 있으면 항상 전체를 그린다 ──
     function drawPath(){
-      if(path.length<2) return;
+      const n=path.length;
+      if(n<2) return;
+      const col=pathColor||cur.color, live=!pathDone, last=path[n-1];
+      const CL=d=>Math.max(d,-CAM_BEHIND*0.7);
       // 0) 무회전 기준 궤적 — 같은 릴리스에서 회전이 없었다면 (중력만). 점선과의 간격 = 무브먼트
       ctx.save();
       ctx.globalAlpha=0.35;
@@ -1766,21 +1784,38 @@ return {
       ctx.lineWidth=1.5;
       ctx.setLineDash([4,5]);
       ctx.beginPath();
-      for(let i=0;i<path.length;i++){
+      for(let i=0;i<n;i++){
         if(path[i].X0===undefined) continue;
-        const dC=Math.max(path[i].d,-CAM_BEHIND*0.7);
-        const sp=proj(path[i].X0,path[i].Y0,dC);
+        const sp=proj(path[i].X0,path[i].Y0,CL(path[i].d));
         i?ctx.lineTo(sp.x,sp.y):ctx.moveTo(sp.x,sp.y);
       }
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
-      // 점선 범례
+      // 점선 끝: 회전이 없었다면 도착했을 자리(빈 공) → 실제 도착점까지가 이 구종의 무브먼트
+      if(!live && view!=='game' && last.d<=0.005 && last.X0!==undefined){
+        const a=proj(last.X0,last.Y0,0), b=proj(last.X,last.Y,0), rr=Math.max(3,BALL_R_M*a.s);
+        const gap=Math.hypot(b.x-a.x,b.y-a.y);
+        ctx.save();
+        ctx.strokeStyle='rgba(255,255,255,0.6)'; ctx.lineWidth=1.3; ctx.setLineDash([3,3]);
+        ctx.beginPath(); ctx.arc(a.x,a.y,rr,0,Math.PI*2); ctx.stroke();
+        ctx.restore();
+        if(mode==='real' && gap>rr*3){
+          const ux=(b.x-a.x)/gap, uy=(b.y-a.y)/gap;
+          ctx.save(); ctx.globalAlpha=0.9;
+          drawArrow(a.x+ux*rr*1.2, a.y+uy*rr*1.2, b.x-ux*rr*1.5, b.y-uy*rr*1.5, col);
+          ctx.restore();
+        }
+      }
+      // 범례
       ctx.save();
       ctx.fillStyle='rgba(255,255,255,0.30)';
       ctx.font='10px -apple-system,sans-serif';
       ctx.textAlign='left';
-      if(view!=='game') ctx.fillText('- - 회전 없었다면 (중력만)', 10, H-16);
+      if(view!=='game'){
+        ctx.fillText('- - 회전 없었다면 (중력만)', 10, H-16);
+        if(!live) ctx.fillText('○ 0.02초마다의 공 위치', 10, H-30);
+      }
       ctx.restore();
       // 1) 지면 그림자 궤적 (입체감 — 공이 공중에 떠 있음을 바닥선으로)
       ctx.save();
@@ -1788,29 +1823,28 @@ return {
       ctx.strokeStyle='rgba(0,0,0,0.55)';
       ctx.lineWidth=2;
       ctx.beginPath();
-      for(let i=0;i<path.length;i++){
-        const dC=Math.max(path[i].d,-CAM_BEHIND*0.7);
-        const sp=proj(path[i].X,0,dC);
+      for(let i=0;i<n;i++){
+        const sp=proj(path[i].X,0,CL(path[i].d));
         i?ctx.lineTo(sp.x,sp.y):ctx.moveTo(sp.x,sp.y);
       }
       ctx.stroke();
       ctx.restore();
-      // 2) 공 궤적 본선 (구종 색, 거리에 따라 굵기 증가 → 다가오는 입체감)
+      // 2) 공이 지나온 길 — 공 굵기의 관. 날아오는 동안은 꼬리가 옅어지고, 도착하면 전체가 옅게 남는다
       ctx.save();
       ctx.lineCap='round'; ctx.lineJoin='round';
-      for(let i=1;i<path.length;i++){
-        const dC=Math.max(path[i].d,-CAM_BEHIND*0.7);
-        const a=proj(path[i-1].X,path[i-1].Y,Math.max(path[i-1].d,-CAM_BEHIND*0.7));
-        const b=proj(path[i].X,path[i].Y,dC);
-        ctx.globalAlpha=0.85;
-        ctx.strokeStyle=cur.color;
-        ctx.lineWidth=Math.max(1.5, BALL_R_M*b.s*0.9);
+      ctx.strokeStyle=col;
+      for(let i=1;i<n;i++){
+        const a=proj(path[i-1].X,path[i-1].Y,CL(path[i-1].d));
+        const b=proj(path[i].X,path[i].Y,CL(path[i].d));
+        const f=i/(n-1);
+        ctx.globalAlpha = live ? 0.20+0.60*f*f : 0.40;
+        ctx.lineWidth=Math.max(1.5, BALL_R_M*b.s*(live?0.9:0.7));
         ctx.beginPath();
         ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
         ctx.stroke();
         // 높이 연결선 (공중 깊이감)
         if(i%3===0){
-          const sp=proj(path[i].X,0,dC);
+          const sp=proj(path[i].X,0,CL(path[i].d));
           ctx.globalAlpha=0.13;
           ctx.lineWidth=1;
           ctx.beginPath();
@@ -1819,54 +1853,78 @@ return {
         }
       }
       ctx.restore();
+      // 3) 같은 시간 간격(0.02초)의 공 — 도착 순간부터 거꾸로 센다.
+      //    간격이 넓을수록 빠른 공, 마지막 몇 개의 휘는 모양이 타자가 속는 구간
+      if(!live && view==='front'){
+        const dt=0.02, endT=(1-last.d/RELEASE_D)*pathT;
+        ctx.save();
+        ctx.lineWidth=1.2;
+        let j=1;
+        const pts=[];
+        for(let sT=endT-dt; sT>0.02; sT-=dt) pts.push(RELEASE_D*(1-sT/pathT));
+        pts.sort((u,v)=>v-u);                       // 먼 것부터 (path 와 같은 순서)
+        for(const d of pts){
+          while(j<n-1 && path[j].d>d) j++;
+          const A=path[j-1], B=path[j], u=(A.d-d)/((A.d-B.d)||1);
+          const q=proj(A.X+(B.X-A.X)*u, A.Y+(B.Y-A.Y)*u, d);
+          const rr=BALL_R_M*q.s;
+          if(rr<2) continue;
+          ctx.fillStyle='rgba(255,255,255,0.20)'; ctx.strokeStyle='rgba(255,255,255,0.9)';
+          ctx.beginPath(); ctx.arc(q.x,q.y,Math.max(1.6,rr),0,Math.PI*2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+      }
       ctx.globalAlpha=1;
     }
 
-    if(rel==='done'){
-      // 도착 후: 전체 궤적 + 최종 도착점 공을 계속 표시 (지우지 않음)
-      pathDone=true;
-      judgeABS();
+    // 도착한 공: 미트에 잡힌 채로 남는다 (배트에 맞은 공은 미트까지 안 온다)
+    function drawArrived(coach){
       drawPath();
-      if(path.length){
-        const last=path[path.length-1];
-        const dC=Math.max(last.d,-CAM_BEHIND*0.7);
-        const p2=proj(last.X,last.Y,dC);
-        const r2=Math.max(2,BALL_R_M*p2.s);
-        if(!(view==='game' && last.d<0)) drawBallSpin(p2.x,p2.y,r2,t);
-        drawStudyCoachFront(1,last);
+      const h=heldCatch();
+      if(h && mp && mp.a>0.3){
+        const bp=proj(h.X,h.Y,0);
+        drawBallSpin(mp.x, mp.y, Math.max(2,BALL_R_M*bp.s)*(mp.R/(MITT_R*bp.s)), h.t0, pathColor);
+        drawMittFold(mp);
+        drawCatchFx(mp, t);
       }
+      if(coach && path.length) drawStudyCoachFront(1, path[path.length-1]);
       drawABS();
-      return;
     }
+
+    if(rel==='done'){ judgeABS(); drawArrived(true); return; }
     if(rel===null){
       // 던지기 전: 이전 궤적이 남아 있으면 유지
-      if(pathDone){ drawPath(); drawABS(); }
+      if(pathDone) drawArrived(false);
       return;
     }
 
     const tN=rel;
     const w=ballWorld(tN);
-    if(w.d < -CAM_BEHIND*0.7){ drawPath(); drawABS(); return; }   // 카메라 지나침
     // 비행 중 매 프레임 월드좌표 저장 (영구)
     pushPath(w);
     const p=proj(w.X, w.Y, Math.max(w.d, -CAM_BEHIND*0.7));
     const r=Math.max(2, BALL_R_M*p.s);
     // 그동안의 전체 궤적 먼저 그리기
     drawPath();
-    // 잔상 — 실전 속도에서 공이 '쏘아져 오는' 스피드감
-    if(mode==='real' && path.length>4){
-      for(let g=1; g<=3; g++){
-        const q=path[Math.max(0, path.length-1-g*2)];
-        const gp=proj(q.X, q.Y, Math.max(q.d,-CAM_BEHIND*0.7));
-        const gr=Math.max(2, BALL_R_M*gp.s);
+    // 모션 블러 — 실전 속도에서는 한 프레임 사이 움직인 만큼 공이 늘어져 보인다 (빠를수록, 가까울수록 길게)
+    if(mode==='real' && path.length>1){
+      const q=path[path.length-2];
+      const a=proj(q.X, q.Y, Math.max(q.d,0));
+      const dx=p.x-a.x, dy=p.y-a.y, len=Math.hypot(dx,dy);
+      if(len>r*0.5){
+        const ra=Math.max(1.5, BALL_R_M*a.s)*0.75, nx=-dy/len, ny=dx/len;
+        const g=ctx.createLinearGradient(a.x,a.y,p.x,p.y);
+        g.addColorStop(0,'rgba(255,255,255,0)');
+        g.addColorStop(1,'rgba(255,255,255,0.60)');
         ctx.save();
-        ctx.globalAlpha=0.18/g;
-        ctx.fillStyle='#fff';
-        ctx.beginPath(); ctx.arc(gp.x,gp.y,gr*0.95,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle=g;
+        ctx.beginPath();
+        ctx.moveTo(a.x+nx*ra,a.y+ny*ra); ctx.lineTo(p.x+nx*r,p.y+ny*r);
+        ctx.lineTo(p.x-nx*r,p.y-ny*r); ctx.lineTo(a.x-nx*ra,a.y-ny*ra);
+        ctx.closePath(); ctx.fill();
         ctx.restore();
       }
     }
-    if(absCross) drawABS();
     // 지면 그림자: 공이 공중에 '떠서' 오는 깊이감
     const sh=proj(w.X, 0, Math.max(w.d, -CAM_BEHIND*0.7));
     if(sh.y<H+30){
@@ -1882,27 +1940,130 @@ return {
     drawStudyCoachFront(tN,w);
   }
 
-  function drawMitt(){
+  // ───────── 포수 미트 ─────────
+  // 던지기 전엔 목표 코스에 대고 있다가, 공이 오면 실제 도착점으로 따라가 잡는다.
+  // (실투면 미트가 움직이는 게 보인다. 게임은 던지기 전엔 '노림' 표시만 두고, 공이 올 때 미트가 나타난다)
+  function heldCatch(){ return (catchFx && pathDone && path.length) ? catchFx : null; }
+  function mittTarget(){
     const sgn=lefty?-1:1;
-    if(view==='game'){ drawAimMark(); return; } // 게임: 미트 대신 조준 표시
-    const m = (view==='front' && dexAim) ? proj(dexAim.x, dexAim.z, 0.55) : proj(-cur.tx*sgn, cur.ty, 0.55);   // 존 뒤에서 타깃을 대는 위치
-    const r=0.125*m.s;
+    if(view==='game') return gameAim ? {X:gameAim.x, Y:gameAim.z} : null;
+    if(view==='front' && dexAim) return {X:dexAim.x, Y:dexAim.z};
+    return {X:-cur.tx*sgn, Y:cur.ty};
+  }
+  function mittPose(t, rel){
+    const inGame=view==='game', held=heldCatch(), tg=mittTarget();
+    let X=0, Y=0, a=0, close=0, pop=0;
+    if(held){
+      const age=(t-held.t0)/1000;
+      X=held.X; Y=held.Y;
+      close=smooth(age/0.06);
+      pop=held.power*Math.exp(-Math.max(0,age)*11);
+      a = inGame ? (mittHide ? 0 : 0.92) : 0.95;
+    } else if(typeof rel==='number' && tg){
+      const A=ballWorld(1), k=smooth((rel-0.50)/0.45);     // 공을 읽고 나서 움직인다
+      X=tg.X+(A.X-tg.X)*k; Y=tg.Y+(A.Y-tg.Y)*k;
+      a = inGame ? 0.9*smooth((rel-0.30)/0.35) : 0.5+0.4*k;
+    } else if(tg && !inGame){
+      X=tg.X; Y=tg.Y; a=0.5;
+    }
+    if(a<=0.001){
+      if(!mittLast || mittLast.a<0.03){ mittLast=null; return null; }
+      mittLast.a*=0.80; X=mittLast.X; Y=mittLast.Y; a=mittLast.a;
+      close=mittLast.close;
+    } else {
+      mittLast={X:X, Y:Y, a:a, close:close};
+    }
+    const p=proj(X,Y,0);
+    const R=MITT_R*p.s*(1+0.10*pop);
+    return {x:p.x, y:p.y+R*0.05*pop, R:R, a:a, close:close, tilt:Math.max(-0.3,Math.min(0.3,X*1.1))};
+  }
+  function startCatch(t){
+    const w=ballWorld(1);
+    if(!path.length || path[path.length-1].d>0.005) pushPath(w);   // 궤적은 항상 미트에서 끝난다
+    const power=Math.pow(cur.v/150,2)*(mode==='study'?0.6:1);        // 빠른 공일수록 세게 꽂힌다
+    catchFx={t0:t, X:w.X, Y:w.Y, power:power, seed:Math.random()*6};
+    if(mode==='real') kick(3.2*power, t);
+  }
+  function kick(amp, t){ if(!REDUCE_MOTION) kickFx={t0:t, amp:amp}; }
+
+  function mittShape(){   // 단위 좌표(반지름 1). 왼쪽 위가 엄지, 그 옆 골이 웹
+    ctx.beginPath();
+    ctx.moveTo(-0.55,0.82);
+    ctx.bezierCurveTo(-1.04,0.60,-1.14,-0.12,-0.88,-0.54);
+    ctx.bezierCurveTo(-0.72,-0.82,-0.42,-0.84,-0.31,-0.62);
+    ctx.bezierCurveTo(-0.24,-0.50,-0.14,-0.50,-0.07,-0.66);
+    ctx.bezierCurveTo(0.10,-1.06,0.72,-1.04,0.92,-0.50);
+    ctx.bezierCurveTo(1.10,0.02,0.98,0.60,0.56,0.84);
+    ctx.bezierCurveTo(0.30,0.98,-0.28,0.96,-0.55,0.82);
+    ctx.closePath();
+  }
+  function mittXform(mp){
+    ctx.translate(mp.x,mp.y); ctx.rotate(mp.tilt);
+    ctx.scale(mp.R*(1+0.03*mp.close), mp.R*(1-0.10*mp.close));     // 잡으면 살짝 오므라든다
+    ctx.globalAlpha=mp.a;
+  }
+  function drawMittBody(mp){
+    if(!mp) return;
     ctx.save();
-    ctx.globalAlpha=0.45;
-    const g=ctx.createRadialGradient(m.x,m.y,r*0.2, m.x,m.y,r);
-    g.addColorStop(0,'#4a2c18');
-    g.addColorStop(0.55,'#6b4326');
-    g.addColorStop(1,'#3a2212');
-    ctx.fillStyle=g;
-    ctx.beginPath(); ctx.arc(m.x,m.y,r,0,Math.PI*2); ctx.fill();
+    mittXform(mp);
+    const g=ctx.createRadialGradient(0.05,0.05,0.08, 0,0,1.05);
+    g.addColorStop(0,'#3a1f0e'); g.addColorStop(0.40,'#5d3417'); g.addColorStop(0.58,'#a2622c');
+    g.addColorStop(0.86,'#c4833f'); g.addColorStop(1,'#7a4621');
+    mittShape(); ctx.fillStyle=g; ctx.fill();
+    ctx.strokeStyle='#2e170a'; ctx.lineWidth=0.06; ctx.stroke();
+    // 웹 (엄지와 손가락 사이)
+    ctx.fillStyle='#6b3d1b';
+    ctx.beginPath(); ctx.moveTo(-0.36,-0.64); ctx.lineTo(-0.04,-0.74); ctx.lineTo(0.06,-0.40); ctx.lineTo(-0.30,-0.34); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(240,217,168,0.75)'; ctx.lineWidth=0.035;
+    ctx.beginPath(); ctx.moveTo(-0.34,-0.53); ctx.lineTo(0.02,-0.61); ctx.moveTo(-0.32,-0.43); ctx.lineTo(0.05,-0.49); ctx.stroke();
+    // 테두리 끈
+    ctx.setLineDash([0.09,0.11]); ctx.lineWidth=0.04; ctx.strokeStyle='rgba(240,217,168,0.6)';
+    ctx.beginPath(); ctx.ellipse(0.02,0.04,0.80,0.78,0,-0.35,Math.PI*1.22); ctx.stroke();
+    ctx.setLineDash([]);
     // 포켓
-    ctx.strokeStyle='rgba(0,0,0,0.5)';
-    ctx.lineWidth=Math.max(1.5, r*0.10);
-    ctx.beginPath(); ctx.arc(m.x,m.y,r*0.55,0,Math.PI*2); ctx.stroke();
-    // 가죽 스티치
-    ctx.strokeStyle='rgba(230,200,150,0.35)';
-    ctx.lineWidth=1.5;
-    ctx.beginPath(); ctx.arc(m.x,m.y,r*0.85,0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle='rgba(20,9,3,0.55)';
+    ctx.beginPath(); ctx.ellipse(0.04,0.04,0.46,0.44,0,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  function drawMittFold(mp){   // 잡은 뒤: 손가락 쪽이 공 위를 덮는다
+    if(!mp || mp.close<=0) return;
+    const c=mp.close;
+    ctx.save();
+    mittXform(mp);
+    mittShape(); ctx.clip();
+    ctx.fillStyle='#b27236';
+    ctx.beginPath(); ctx.ellipse(0.08,-0.50,0.60,0.38*c+0.01,0,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(46,23,10,0.85)'; ctx.lineWidth=0.05;
+    ctx.beginPath(); ctx.ellipse(0.08,-0.50,0.60,0.38*c+0.01,0,0.2,Math.PI-0.2); ctx.stroke();
+    ctx.strokeStyle='rgba(240,217,168,0.55)'; ctx.lineWidth=0.035; ctx.setLineDash([0.08,0.10]);
+    ctx.beginPath(); ctx.ellipse(0.08,-0.50,0.50,Math.max(0.01,0.38*c-0.09),0,0.35,Math.PI-0.35); ctx.stroke();
+    ctx.restore();
+  }
+  // 미트에 꽂히는 순간: 충격 링 + 가죽 먼지
+  function drawCatchFx(mp, t){
+    const h=heldCatch(); if(!h || !mp) return;
+    const age=(t-h.t0)/1000; if(age<0 || age>0.42) return;
+    const e=age/0.42, br=BALL_R_M*proj(h.X,h.Y,0).s;
+    ctx.save();
+    ctx.translate(mp.x,mp.y);
+    ctx.strokeStyle='rgba(255,255,255,'+(0.9*(1-e)*(1-e)).toFixed(3)+')';
+    ctx.lineWidth=1+3*(1-e);
+    ctx.beginPath(); ctx.arc(0,0,br*(1.2+3.4*h.power*Math.sqrt(e)),0,Math.PI*2); ctx.stroke();
+    ctx.lineCap='round'; ctx.lineWidth=1.6;
+    ctx.strokeStyle='rgba(255,236,200,'+(0.75*(1-e)).toFixed(3)+')';
+    for(let i=0;i<9;i++){
+      const an=i*0.698+h.seed, r0=br*(1.4+2.4*e*h.power), r1=r0+br*(0.5+0.4*((i*7)%3))*(1-e);
+      ctx.beginPath(); ctx.moveTo(Math.cos(an)*r0,Math.sin(an)*r0); ctx.lineTo(Math.cos(an)*r1,Math.sin(an)*r1); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // 공이 손을 떠나는 순간 — 작은 링 (멀어서 2px 인 공을 눈이 놓치지 않게)
+  function drawReleaseFlash(t){
+    const a=(t-relFx)/1000; if(!relFx || a<0 || a>0.2) return;
+    const sgn=lefty?-1:1, p=proj(-0.45*sgn, REL_H, RELEASE_D), e=a/0.2;
+    ctx.save();
+    ctx.strokeStyle='rgba(255,255,255,'+(0.8*(1-e)).toFixed(3)+')'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(p.x,p.y,3+11*e,0,Math.PI*2); ctx.stroke();
     ctx.restore();
   }
 
@@ -2026,33 +2187,56 @@ return {
     ctx.fillText(batLefty?'좌타석':'우타석', x, y+12);
   }
 
+  // 투수: 세트 → 다리 들기 → 내딛기 → 릴리스 → 팔로스루. 릴리스 때 손끝이 실제 공 출발점에 온다.
+  // 몸 높이 1 기준 [x(+ = 글러브 쪽), y(위)]. hd 머리, nk 목, hp 골반, bk/bf 축발 무릎·발, fk/ff 디딤발 무릎·발,
+  // te/th 던지는 팔꿈치·손, ge/gh 글러브 팔꿈치·글러브
+  const PITCH_POSES={
+    set:    {hd:[0,.90],   nk:[0,.78],   hp:[0,.46],   bk:[-.05,.23], bf:[-.06,0],   fk:[.05,.23], ff:[.06,0],   te:[-.11,.60], th:[-.01,.63], ge:[.11,.60], gh:[.02,.63]},
+    kick:   {hd:[-.02,.91],nk:[-.02,.79],hp:[-.01,.47],bk:[-.05,.23], bf:[-.06,0],   fk:[.10,.55], ff:[.07,.32], te:[-.12,.61], th:[-.02,.66], ge:[.10,.62], gh:[.01,.66]},
+    cock:   {hd:[.01,.80], nk:[.01,.69], hp:[.01,.39], bk:[-.09,.20], bf:[-.13,0],   fk:[.10,.19], ff:[.13,0],   te:[-.17,.70], th:[-.20,.88], ge:[.15,.60], gh:[.13,.50]},
+    release:{hd:[.06,.78], nk:[.04,.67], hp:[.02,.38], bk:[-.08,.20], bf:[-.14,.03], fk:[.10,.19], ff:[.13,0],   te:[-.14,.74], th:[-.24,.82], ge:[.12,.56], gh:[.09,.48]},
+    follow: {hd:[.09,.68], nk:[.07,.59], hp:[.03,.37], bk:[-.13,.30], bf:[-.20,.20], fk:[.10,.18], ff:[.13,0],   te:[.02,.48],  th:[.12,.34],  ge:[.13,.52], gh:[.10,.44]}
+  };
   function drawPitcher(t){
     const sgn=lefty?-1:1;
     const base=proj(0, MOUND_H, MOUND_DIST);
     const head=proj(0, MOUND_H+PITCHER_H, MOUND_DIST);
     const h=base.y-head.y;     // 화면상 키
-    const x=base.x, y=base.y;
-    const wind = throwT>0 ? Math.min(1, Math.max(0, 1-(throwT-t)/600)) : 0;
+    const x0=base.x, y0=base.y;
+    const K=PITCH_POSES, e=relFx ? t-relFx : -1e9;                 // 릴리스 기준 시간(ms)
+    const hold=220+Math.max(680, mode==='study' ? flightDur() : 0); // 공이 도착할 때까지 팔로스루 자세
+    let A=K.set, B=K.set, u=0, wRel=0;
+    if(e<-600 || e>hold+500){ /* 세트 */ }
+    else if(e<-330){ B=K.kick; u=(e+600)/270; }
+    else if(e<-110){ A=K.kick; B=K.cock; u=(e+330)/220; }
+    else if(e<0){ A=K.cock; B=K.release; u=(e+110)/110; wRel=smooth(u); }
+    else if(e<220){ A=K.release; B=K.follow; u=e/220; wRel=1-smooth(e/70); }
+    else if(e<hold){ A=K.follow; B=K.follow; }
+    else { A=K.follow; u=(e-hold)/500; }
+    const sm=smooth(u), J={};
+    for(const k in A) J[k]={x:x0+(A[k][0]+(B[k][0]-A[k][0])*sm)*h*sgn, y:y0-(A[k][1]+(B[k][1]-A[k][1])*sm)*h};
+    if(wRel>0){   // 손끝을 실제 릴리스 지점으로
+      const rp=proj(-0.45*sgn, REL_H, RELEASE_D);
+      J.th.x+=(rp.x-J.th.x)*wRel; J.th.y+=(rp.y-J.th.y)*wRel;
+    }
+    const lw=Math.max(2, h*0.085);
+    const line=(a,b,c,wd)=>{ ctx.lineWidth=wd; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); if(c) ctx.lineTo(c.x,c.y); ctx.stroke(); };
+    const sh={x:J.nk.x, y:J.nk.y+h*0.035};
     ctx.save();
     ctx.strokeStyle='rgba(230,234,240,0.95)';
     ctx.fillStyle='rgba(230,234,240,0.95)';
-    ctx.lineWidth=Math.max(2, h*0.09);
-    ctx.lineCap='round';
-    ctx.beginPath();
-    ctx.arc(x, y-h*0.86, Math.max(2.5,h*0.12), 0, Math.PI*2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(x, y-h*0.72); ctx.lineTo(x, y-h*0.3);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(x, y-h*0.3); ctx.lineTo(x-h*0.18, y);
-    ctx.moveTo(x, y-h*0.3); ctx.lineTo(x+h*0.16, y);
-    ctx.stroke();
-    const aA=-2.3+wind*2.6;
-    ctx.beginPath();
-    ctx.moveTo(x, y-h*0.62);
-    ctx.lineTo(x+Math.cos(aA)*h*0.4*sgn*-1, y-h*0.62+Math.sin(aA)*h*0.4);
-    ctx.stroke();
+    ctx.lineCap='round'; ctx.lineJoin='round';
+    line(J.hp,J.bk,J.bf,lw); line(J.hp,J.fk,J.ff,lw);          // 다리
+    line(J.nk,J.hp,null,lw*1.5);                                // 몸통
+    line(sh,J.ge,J.gh,lw*0.85);                                 // 글러브 팔
+    line(sh,J.te,J.th,lw*0.85);                                 // 던지는 팔
+    ctx.beginPath(); ctx.arc(J.hd.x, J.hd.y, Math.max(2.5,h*0.105), 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle='#b5763a';                                    // 글러브
+    ctx.beginPath(); ctx.arc(J.gh.x, J.gh.y, Math.max(2,h*0.065), 0, Math.PI*2); ctx.fill();
+    if(e>-330 && e<0){                                          // 손에 쥔 공 (릴리스 전까지)
+      ctx.fillStyle='#fff';
+      ctx.beginPath(); ctx.arc(J.th.x, J.th.y, Math.max(1.6,h*0.035), 0, Math.PI*2); ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -2417,11 +2601,12 @@ return {
     return pts;
   })();
 
-  function drawBallSpin(x,y,r,t){
+  function drawBallSpin(x,y,r,t,colArg){
+    const col=colArg||cur.color;
     ctx.save();
     ctx.translate(x,y);
     // 구종 색 글로우 (공 식별용 유지)
-    ctx.shadowColor=cur.color;
+    ctx.shadowColor=col;
     ctx.shadowBlur=Math.min(16, r*1.2);
     // 공 본체 — 흰 야구공 셰이딩
     const bg=ctx.createRadialGradient(-r*0.35,-r*0.35,r*0.1, 0,0,r);
@@ -2435,7 +2620,7 @@ return {
     ctx.shadowBlur=0;
     // 구종 색 테두리 링
     if(r>3){
-      ctx.strokeStyle=cur.color;
+      ctx.strokeStyle=col;
       ctx.globalAlpha=0.55;
       ctx.lineWidth=Math.max(1, r*0.09);
       ctx.beginPath(); ctx.arc(0,0,r*0.98,0,Math.PI*2); ctx.stroke();
@@ -2480,10 +2665,23 @@ return {
 
   function loop(){
     const t=performance.now();
+    // 미트에 꽂히거나 배트에 맞는 순간 화면이 짧게 울린다 (빠른 공일수록 크게)
+    let kicked=false;
+    if(kickFx && (view==='front'||view==='game')){
+      const a=(t-kickFx.t0)/1000;
+      if(a<0 || a>0.25) kickFx=null;
+      else {
+        const e=Math.exp(-a*15);
+        ctx.save();
+        ctx.translate(Math.sin(a*75)*kickFx.amp*0.4*e, Math.cos(a*48)*kickFx.amp*e);
+        kicked=true;
+      }
+    }
     if(view==='front'){ drawFront(t); drawOuterZones(); drawFarGrid(); if(dexAim) drawAimAt(dexAim); }
     else if(view==='side') drawSide(t);
-    else if(view==='game'){ drawFront(t); gameFrame(); }
+    else if(view==='game'){ gamePre(); drawFront(t); gameFrame(); }
     else drawGrip();
+    if(kicked) ctx.restore();
     requestAnimationFrame(loop);
   }
 
@@ -2709,6 +2907,7 @@ return {
     game.aimZone=zone;
     const aim=E.zoneTarget(zone);
     gameAim={x:aim.x, z:aim.z};
+    mittHide=true;
     $('throw-btn').disabled=false;
     if(game.mode==='practice') showPrediction(zone);
   });
@@ -2754,29 +2953,31 @@ return {
   }
   function flightRaw(){ return (performance.now()-game.t0)/flightDur(); }
 
+  // 매 프레임 drawFront 앞: 배트에 맞는 공은 앞면에서 멈춘다 (미트까지 안 간다)
+  function gamePre(){
+    const rec=game.rec;
+    if(game.phase!=='flying' || !rec) return;
+    const raw=flightRaw();
+    if(!game.entered && raw>=RAW_ENTRY) game.entered=true;
+    if(rec.swung && rec.result!=='whiff' && !game.contacted && raw>=RAW_ENTRY){
+      // 배트에 맞음: 비행을 앞면에서 멈추고(궤적은 남김) 타구를 띄운다
+      game.contacted=true;
+      const wE=ballWorldFor(cur, RAW_ENTRY, knSeed);
+      if(!path.length || path[path.length-1].d>PLATE_D+0.001) pushPath(wE);
+      pathDone=true; throwT=-1;
+      absCross=null;
+      startHit(rec.result);
+      onArrive();
+    }
+  }
   // 매 프레임 (drawFront 뒤에 호출)
   function gameFrame(){
     const rec=game.rec;
     if(game.mode==='practice' && game.ghost && rec) drawGhost();
     if(game.phase==='ready' || game.phase==='flying') drawOuterZones();
     drawFarGrid();
-    if(game.phase==='flying' && rec){
-      const raw=flightRaw();
-      if(!game.entered && raw>=RAW_ENTRY) game.entered=true;
-      const contactResult = rec.swung && rec.result!=='whiff';
-      if(contactResult && !game.contacted && raw>=RAW_ENTRY){
-        // 배트에 맞음: 비행을 앞면에서 멈추고(궤적은 남김) 타구를 띄운다
-        game.contacted=true;
-        const wE=ballWorldFor(cur, RAW_ENTRY, knSeed);
-        if(!path.length || path[path.length-1].d>PLATE_D+0.01) pushPath(wE);
-        pathDone=true; throwT=-1;
-        absCross=null;
-        startHit(rec.result);
-        onArrive();
-      } else if(!contactResult && pathDone){
-        onArrive();
-      }
-    }
+    // 안 맞은 공: 미트에 잡히면(pathDone) 결과 처리
+    if(game.phase==='flying' && rec && !(rec.swung && rec.result!=='whiff') && pathDone) onArrive();
     if(rec){
       if(game.entered) drawEntryMark(rec);
       if(game.phase!=='flying' || flightRaw()>=SW0) drawExpectMark(rec);
@@ -2842,7 +3043,8 @@ return {
   // 반투명 배트 — 노린 높이(맞았으면 공 높이)로 앞면을 가로질러 휘두름. 굵기 = 공 지름, 원근 유지
   function drawBat(rec){
     const side = rec.side || (batLefty ? 1 : -1);
-    const raw = game.phase==='flying' ? flightRaw() : RAW_ENTRY;
+    const live = game.phase==='flying' || (rec===game.rec && rec.result==='whiff' && !game.contacted && flightRaw()<SW1);
+    const raw = live ? flightRaw() : RAW_ENTRY;
     const zb = game.contacted && game.entry ? game.entry.Y : rec.expect ? rec.expect.z : (ZONE_TOP+ZONE_BOT)/2;
     const K={x:side*0.62, y:zb+0.12, d:PLATE_D+0.10}, L=0.85;
     const pose=(th)=>({x:K.x-side*L*Math.sin(th), y:zb, d:K.d-L*Math.cos(th)});
@@ -2860,7 +3062,7 @@ return {
       ctx.strokeStyle='rgba(90,55,25,'+(alpha*0.9)+')'; ctx.lineWidth=1; ctx.stroke();
     };
     ctx.save();
-    const swinging = game.phase==='flying' && raw<SW1;
+    const swinging = live && raw<SW1;
     const thNow = swinging ? swingTheta(raw) : Math.PI/2;   // 끝나면 접촉 자세로 찍힘
     if(swinging) for(let g=3; g>=1; g--) draw(Math.max(10*Math.PI/180, thNow-g*0.22), 0.10*g);
     draw(thNow, swinging ? 0.55 : 0.40);
@@ -2877,14 +3079,37 @@ return {
     else if(result==='double') v={vx:(Math.random()<0.5?-1:1)*rnd(9,13), vz:rnd(4,6), vd:26};
     else                       v={vx:rnd(-6,6), vz:rnd(10,13), vd:24};   // 홈런
     game.hit=Object.assign({t0:performance.now(), x:e.X, z:e.Y, d:PLATE_D, result}, v);
+    kick({foul:1.5, out:2.2, single:2.6, double:3.2, hr:4.5}[result]||2, game.hit.t0);
   }
   function drawHit(){
     const h=game.hit, t=(performance.now()-h.t0)/1000;
     if(t>1.8) return;
+    if(t<0.18){
+      // 맞는 순간 — 접점에서 튀는 불꽃 (장타일수록 크게)
+      const e=t/0.18, c=proj(h.x,h.z,PLATE_D), br=BALL_R_M*c.s, big={foul:0.7, out:0.9, single:1.0, double:1.25, hr:1.6}[h.result]||1;
+      ctx.save();
+      ctx.translate(c.x,c.y);
+      ctx.strokeStyle='rgba(255,244,190,'+(1-e).toFixed(3)+')'; ctx.lineCap='round'; ctx.lineWidth=2.2*(1-e)+0.6;
+      for(let i=0;i<10;i++){
+        const an=i*0.628+h.vx, r0=br*(0.9+2.2*e)*big, r1=br*(1.7+3.6*e)*big*(i%2?1:0.7);
+        ctx.beginPath(); ctx.moveTo(Math.cos(an)*r0,Math.sin(an)*r0); ctx.lineTo(Math.cos(an)*r1,Math.sin(an)*r1); ctx.stroke();
+      }
+      ctx.fillStyle='rgba(255,255,255,'+(0.7*(1-e)*(1-e)).toFixed(3)+')';
+      ctx.beginPath(); ctx.arc(0,0,br*(1.2+1.2*e)*big,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
     const x=h.x+h.vx*t, d=h.d+h.vd*t, z=Math.max(0, h.z+h.vz*t-4.9*t*t);
     if(d<-CAM_BEHIND*0.8) return;
     if(z<=0 && h.result!=='hr' && t>0.3) return;      // 땅에 닿으면 끝
     const p=proj(x,z,d), r=Math.max(2,BALL_R_M*p.s);
+    // 날아가는 꼬리
+    {
+      const t2=Math.max(0,t-0.035), q=proj(h.x+h.vx*t2, Math.max(0,h.z+h.vz*t2-4.9*t2*t2), h.d+h.vd*t2);
+      const g=ctx.createLinearGradient(q.x,q.y,p.x,p.y);
+      g.addColorStop(0,'rgba(255,255,255,0)'); g.addColorStop(1,'rgba(255,255,255,0.5)');
+      ctx.save(); ctx.strokeStyle=g; ctx.lineCap='round'; ctx.lineWidth=Math.max(2,r*1.6);
+      ctx.beginPath(); ctx.moveTo(q.x,q.y); ctx.lineTo(p.x,p.y); ctx.stroke(); ctx.restore();
+    }
     // 그림자
     const sh=proj(x,0,d);
     ctx.save(); ctx.globalAlpha=0.3; ctx.fillStyle='#000';
