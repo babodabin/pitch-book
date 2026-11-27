@@ -362,8 +362,9 @@
 
 <script>
 // ── 버전: 여기 한 곳만 고친다. 화면 오른쪽 위 버전·서비스워커 캐시 이름이 이걸 따라감. 올릴 때마다 UPDATES 맨 위에 한 줄 ──
-const APP_VERSION = '1.54';
+const APP_VERSION = '1.55';
 const UPDATES = [
+  ['1.55', '2026-11-27', '고치기: 판 도중 ‘← 선택’에서 다른 팀을 눌러 보고 ‘이어서 하기’를 누르면 투구 평가·이어하기 저장에 바뀐 팀이 섞이던 것'],
   ['1.54', '2026-11-27', '버전·업데이트 기록 창, 기록 백업(파일 저장·불러오기), 앱을 내리거나 꺼도 진행 중인 판 이어하기, 판 번호, 가만히 있을 땐 화면 그리기를 쉬어 발열 줄임'],
   ['1.53', '2026-11-13', '공 들어오는 장면: 포수 미트가 따라가 잡기, 투수 투구 동작, 모션 블러·0.02초 간격 공, 타격 불꽃'],
   ['1.52', '2026-09-30', '연장 넘어갈 때도 투구 평가 줄 표시'],
@@ -2840,6 +2841,8 @@ return {
   $('game-go').addEventListener('click', ()=>{ applySetup(); hideSetup(); if(setup.mode==='practice') newPractice(); else newGame(); });
   $('gh-menu').addEventListener('click', ()=>{ if(game.phase==='flying') return; showSetup(); });
   $('game-resume').addEventListener('click', ()=>{
+    // 고르기 화면에서 칩을 눌러 봤어도, 이어서 하는 판은 시작할 때의 팀·투수·모드 그대로
+    if(game.setup){ Object.assign(setup, game.setup); applySetup(); }
     hideSetup();
     if(game.mode==='practice'){ $('hand-wrap').style.display='flex'; $('bat-btn').style.display='block'; }
     cur=GAME_PITCH_MAP[gamePitch]; updateInfo(); updateHUD();
@@ -2924,6 +2927,7 @@ return {
     game.mode='game'; $('game-hud').classList.remove('practice'); $('hand-wrap').style.display='none';
     game.prev=null; game.ghost=null;
     game.seed=Date.now()%1e9; game.rng=makeRng(game.seed);
+    game.setup=Object.assign({}, setup);   // 이 판의 팀·투수 (고르기 화면에서 바꿔 봐도 안 섞이게)
     game.g=E.startGame();
     game.inning=game.g.inn;
     game.scout=[];
@@ -3340,6 +3344,7 @@ return {
     $('game-hud').classList.add('practice');
     $('hand-wrap').style.display='flex'; $('bat-btn').style.display='block';
     game.seed=Date.now()%1e9; game.rng=makeRng(game.seed);
+    game.setup=Object.assign({}, setup);
     game.g=null; game.inning={inning:0,outs:0,bases:[false,false,false],runs:0};   // enterGame 이 새 게임으로 착각하지 않게
     game.scout=[]; game.batterIdx=0; game.prev=null; game.ghost=null; game.pred=null;
     game.pa=E.startPA(curHands());
@@ -3621,7 +3626,7 @@ return {
       mode:game.mode, g:game.g, inning: game.mode==='practice' ? game.inning : null,
       batterIdx:game.batterIdx, pa:game.pa, scout:game.scout, prev:game.prev||null,
       seed:game.seed, rs: game.rng ? game.rng.state() : 0, pitch:gamePitch, lefty:lefty, batLefty:batLefty,
-      setup:Object.assign({}, setup), msg:$('game-msg').innerHTML, inGame: view==='game'
+      setup:Object.assign({}, game.setup||setup), msg:$('game-msg').innerHTML, inGame: view==='game'
     });
   }
   function restoreGame(){
@@ -3631,6 +3636,7 @@ return {
     try{
       Object.assign(setup, d.setup||{}, {mode: d.mode==='practice' ? 'practice' : 'game'});
       applySetup();
+      game.setup=Object.assign({}, setup);
       game.mode = d.mode==='practice' ? 'practice' : 'game';
       game.g = game.mode==='practice' ? null : d.g;
       game.inning = game.mode==='practice' ? d.inning : d.g.inn;
