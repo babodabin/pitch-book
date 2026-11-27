@@ -51,7 +51,7 @@ const [mode, ...args] = process.argv.slice(2);
 
 if (mode === 'one') {
   const hands = args[0] || 'RR';
-  const seed = Number(args[1]) || Math.floor(Math.random() * 1e9);
+  const seed = Number(args[1]) || (Date.now() % 1e9);
   const rng = E.mulberry32(seed);
   const r = E.simulatePA(table, hands, E.randomPolicy(rng), { rng });
   console.log(`타석 하나 (${hands}, seed ${seed}) — 구종·칸 무작위, 실투 켜짐`);

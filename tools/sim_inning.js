@@ -23,7 +23,7 @@ function basesStr(b) { return (b[0] ? '1' : '·') + (b[1] ? '2' : '·') + (b[2] 
 const [mode, ...args] = process.argv.slice(2);
 
 if (mode === 'one') {
-  const seed = Number(args[0]) || Math.floor(Math.random() * 1e9);
+  const seed = Number(args[0]) || (Date.now() % 1e9);
   const rng = E.mulberry32(seed);
   const batter = () => (rng() < LEFT_SHARE ? 'L' : 'R');
   const r = E.simulateInning(table, 'R', batter, E.randomPolicy(rng), { rng });

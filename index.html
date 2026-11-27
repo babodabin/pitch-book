@@ -10,7 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#05070c">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { background:#05070c; }
@@ -33,6 +34,33 @@
     text-shadow:0 0 14px rgba(120,170,255,0.45);
   }
   header .sub { font-size:13px; color:#7a8290; }
+  #ver-btn {
+    margin-left:auto; align-self:center; min-width:44px; min-height:44px; margin-top:-8px; margin-bottom:-10px; padding:0 4px 0 10px;
+    background:transparent; border:none; color:#8a93a3; font-size:12px; font-weight:700; font-family:inherit;
+  }
+  #ver-btn:active { color:#fff; }
+  #about {
+    position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; padding:16px;
+    background:rgba(5,7,12,0.92);
+  }
+  #about .ab-box {
+    width:100%; max-width:420px; max-height:86vh; max-height:86dvh; overflow-y:auto; padding:14px 16px 16px 16px;
+    background:#0d1320; border:1.5px solid #2a3242; border-radius:16px; color:#dfe3e8;
+  }
+  #about .ab-head { display:flex; align-items:center; gap:8px; }
+  #about .ab-head b { font-family:'Special Elite', monospace; font-size:19px; font-weight:400; letter-spacing:0.1em; color:#fff; }
+  #about .ab-head span { font-size:13px; color:#aab2c0; font-weight:700; }
+  #about .ab-close { margin-left:auto; min-width:44px; min-height:44px; border:none; background:transparent; color:#aab2c0; font-size:20px; }
+  #about .ab-lb { font-size:12px; font-weight:800; letter-spacing:0.08em; color:#5a8fd4; margin:12px 0 6px 0; }
+  #about ul { list-style:none; display:flex; flex-direction:column; gap:8px; }
+  #about li { font-size:13px; line-height:1.55; color:#cdd4e0; }
+  #about li .v { color:#ffd23b; font-weight:800; margin-right:6px; }
+  #about li .d { color:#8a93a3; font-size:12px; margin-right:6px; }
+  #about .ab-txt { font-size:13px; color:#aab2c0; line-height:1.5; }
+  #about .ab-btns { display:flex; gap:8px; margin-top:8px; }
+  #about .ab-btns button { flex:1 1 0; min-height:44px; border-radius:12px; font-size:14px; font-weight:800; border:1.5px solid #3a4660; background:#1b2433; color:#dfe3e8; }
+  #about .ab-msg { font-size:13px; color:#52e07a; margin-top:8px; min-height:18px; }
+  #game-hud .gh-seed { font-size:10px; color:#8a93a3; font-weight:600; }
 
   #pitch-bar {
     display:flex; gap:8px; overflow-x:auto; padding:4px 16px 10px 16px;
@@ -102,17 +130,16 @@
   }
   #hand-btn, #bat-btn {
     font-size:14px; font-weight:800;
-    padding:9px 14px; border-radius:20px;
-    background:rgba(10,16,28,0.85); border:1.5px solid #3a4660; color:#cfd6e4;
-    backdrop-filter:blur(4px);
+    padding:0 14px; min-height:44px; border-radius:22px;
+    background:rgba(10,16,28,0.92); border:1.5px solid #3a4660; color:#cfd6e4;
   }
   #hand-btn:active, #bat-btn:active { transform:scale(0.94); }
   #matchup {
     position:absolute; left:10px; top:10px;
     font-size:13px; font-weight:700;
     padding:7px 12px; border-radius:10px;
-    background:rgba(10,16,28,0.85); border:1.5px solid #3a4660; color:#dfe3e8;
-    backdrop-filter:blur(4px); line-height:1.4;
+    background:rgba(10,16,28,0.92); border:1.5px solid #3a4660; color:#dfe3e8;
+    line-height:1.4;
   }
   #matchup .tag { font-size:11px; color:#7a8290; font-weight:600; }
 
@@ -166,15 +193,17 @@
   #game-hud {
     display:none; position:absolute; left:10px; top:10px;
     padding:8px 11px; border-radius:10px;
-    background:rgba(10,16,28,0.86); border:1.5px solid #3a4660; color:#dfe3e8;
-    backdrop-filter:blur(4px); font-size:13px; font-weight:700; line-height:1.5; min-width:118px;
+    background:rgba(10,16,28,0.92); border:1.5px solid #3a4660; color:#dfe3e8;
+    font-size:13px; font-weight:700; line-height:1.5; min-width:118px;
   }
   #game-hud .gh-inn { color:#7a8290; font-size:11px; font-weight:600; }
+  /* '← 선택': 보이는 알약(::before)은 작게, 누르는 상자는 44px 이상 (음수 여백으로 HUD 크기는 그대로) */
   #game-hud .gh-menu {
-    float:right; margin-left:10px; margin-top:-2px; padding:3px 9px; border-radius:9px;
-    font-size:12px; font-weight:800; color:#dfe3e8; background:#1b2433; border:1.5px solid #3a4660; cursor:pointer;
+    float:right; position:relative; z-index:0; margin:-13px -9px -13px 1px; padding:13px 18px; line-height:18px;
+    font-size:12px; font-weight:800; color:#dfe3e8; cursor:pointer;
   }
-  #game-hud .gh-menu:active { transform:scale(0.95); }
+  #game-hud .gh-menu::before { content:''; position:absolute; inset:9px 9px; z-index:-1; border-radius:9px; background:#1b2433; border:1.5px solid #3a4660; }
+  #game-hud .gh-menu:active::before { background:#26324a; }
   #game-setup .su-btns { margin-top:auto; display:flex; gap:8px; }
   #game-setup .su-btns button { flex:1 1 0; }
   #game-setup button#game-resume {
@@ -203,6 +232,7 @@
   #game-hud .gh-bat { color:#aab2c0; font-size:12px; font-weight:600; }
   #game-msg {
     flex:1 1 auto; min-width:0; display:flex; flex-direction:column; justify-content:center;
+    height:120px; overflow-y:auto;   /* 높이 고정: 결과 글 줄 수가 바뀌어도 캔버스가 안 움직임 (드물게 넘치면 안에서 스크롤) */
     padding:6px 12px; border-radius:12px;
     background:#0d1320; border:1.5px solid #3a4660; color:#fff;
     font-size:15px; font-weight:800; letter-spacing:0.02em; text-align:left; line-height:1.25;
@@ -214,41 +244,41 @@
     padding:15px 0; border-radius:13px; border:none;
     background:#fff; color:#000;
   }
-  #throw-btn:disabled { background:#10141d; color:#4a5261; border:1.5px solid #2a3242; }
+  #throw-btn:disabled { background:#10141d; color:#7a8290; border:1.5px dashed #2a3242; }
   #throw-btn:not(:disabled):active { transform:translateY(2px); }
   #game-end {
     display:none; position:absolute; inset:0; align-items:center; justify-content:center; flex-direction:column; gap:12px;
-    background:rgba(5,7,12,0.78); backdrop-filter:blur(3px);
+    background:rgba(5,7,12,0.88);
   }
   #game-end .ge-title { font-family:'Special Elite', monospace; font-size:40px; letter-spacing:0.12em; color:#fff; }
   #game-end .ge-sub { font-size:14px; color:#aab2c0; font-weight:600; text-align:center; line-height:1.6; }
   #game-setup {
     display:none; position:absolute; inset:0; flex-direction:column; gap:10px; padding:14px 12px; overflow-y:auto;
-    background:rgba(5,7,12,0.94); backdrop-filter:blur(3px);
+    background:rgba(5,7,12,0.97);
   }
   #game-setup h3 { font-family:'Special Elite', monospace; font-size:20px; letter-spacing:0.1em; color:#fff; font-weight:400; text-align:center; margin-bottom:2px; }
   #game-setup .lb { font-size:11px; font-weight:800; letter-spacing:0.08em; color:#5a8fd4; margin-top:4px; }
   #game-setup .lb.opp { color:#ff9a3d; }
   #game-setup .row { display:flex; flex-wrap:wrap; gap:6px; }
   #game-setup .t-chip {
-    font-size:12.5px; font-weight:700; padding:7px 10px; border-radius:16px;
+    font-size:12.5px; font-weight:700; padding:0 11px; min-height:44px; display:inline-flex; align-items:center; border-radius:22px;
     background:#10141d; border:1.5px solid #2a3242; color:#aab2c0;
   }
   #game-setup .t-chip.on { border-color:#5a8fd4; color:#fff; background:linear-gradient(180deg,#243150,#1b2433); }
   #game-setup .row.opp .t-chip.on { border-color:#ff9a3d; }
   #game-setup .t-chip small { color:#7a8290; font-weight:600; margin-left:3px; }
   #game-setup .roster { font-size:11px; color:#8a93a3; line-height:1.5; }
-  #game-setup .roster small { color:#5e6675; font-size:9px; }
+  #game-setup .roster small { color:#8a93a3; font-size:10px; }
   #game-setup .roster b { color:#dfe3e8; font-weight:700; }
   #game-setup button#game-go {
     flex:1 1 0; font-size:17px; font-weight:800; padding:13px 0; border-radius:13px; border:none; background:#fff; color:#000;
   }
   #game-end .ge-rec { font-size:12px; color:#7a8290; font-weight:600; }
-  #game-end button#game-team { margin-top:2px; font-size:13px; font-weight:700; padding:9px 18px; border-radius:11px; background:transparent; border:1.5px solid #3a4660; color:#aab2c0; }
+  #game-end button#game-team { margin-top:2px; font-size:13px; font-weight:700; padding:0 18px; min-height:44px; border-radius:11px; background:transparent; border:1.5px solid #3a4660; color:#aab2c0; }
   #game-end .ge-hits { display:flex; flex-direction:column; gap:6px; margin-top:4px; max-width:86%; }
   #game-end .ge-hits .lb { font-size:11px; color:#7a8290; font-weight:700; text-align:center; }
   #game-end .ge-hit {
-    font-size:13px; font-weight:700; padding:8px 12px; border-radius:10px; text-align:left;
+    font-size:13px; font-weight:700; padding:8px 12px; min-height:44px; border-radius:10px; text-align:left;
     background:rgba(10,16,28,0.9); border:1.5px solid #3a4660; color:#dfe3e8;
   }
   #game-end .ge-hit span { color:#5a8fd4; font-size:11px; margin-left:6px; }
@@ -265,6 +295,7 @@
   <header>
     <h1>PITCH BOOK</h1>
     <div class="sub">구종 도감</div>
+    <button id="ver-btn" aria-label="버전·업데이트 기록"></button>
   </header>
   <div id="pitch-bar"></div>
   <div id="game-bar"></div>
@@ -294,6 +325,7 @@
       </div>
       <div class="gh-count"></div>
       <div class="gh-bat"></div>
+      <div class="gh-seed"></div>
     </div>
     <div id="game-setup">
       <h3>MATCHUP</h3>
@@ -329,8 +361,18 @@
 </div>
 
 <script>
+// ── 버전: 여기 한 곳만 고친다. 화면 오른쪽 위 버전·서비스워커 캐시 이름이 이걸 따라감. 올릴 때마다 UPDATES 맨 위에 한 줄 ──
+const APP_VERSION = '1.54';
+const UPDATES = [
+  ['1.54', '2026-11-27', '버전·업데이트 기록 창, 기록 백업(파일 저장·불러오기), 앱을 내리거나 꺼도 진행 중인 판 이어하기, 판 번호, 가만히 있을 땐 화면 그리기를 쉬어 발열 줄임'],
+  ['1.53', '2026-11-13', '공 들어오는 장면: 포수 미트가 따라가 잡기, 투수 투구 동작, 모션 블러·0.02초 간격 공, 타격 불꽃'],
+  ['1.52', '2026-09-30', '연장 넘어갈 때도 투구 평가 줄 표시'],
+  ['이전', '2026-09-30', '투구 평가(내 공 등급·더 좋았던 공·실투), 베이스·주자, ‘← 선택’ 버튼, 연습 모드·속임 규칙'],
+  ['이전', '2026-09-14', '그립 도식 v2, 추천 코스 카드, 팀·투수 선택, 아이폰 화면 맞춤, 너클커브·슬러브'],
+  ['이전', '2026-09-13', '한 이닝 게임 탭 처음 추가, 타자 AI 노림, 연장']
+];
 if('serviceWorker' in navigator){
-  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js?v='+APP_VERSION).catch(()=>{}); });
 }
 </script>
 <!-- GAME:ENGINE:START -->
@@ -1267,13 +1309,13 @@ return {
   const box=$('canvas-box');
   let W=0,H=0,DPR=1;
   function resize(){
-    DPR=Math.min(window.devicePixelRatio||1,2);
+    DPR=Math.min(window.devicePixelRatio||1, 2, dprCap);   // 해상도 2배까지, 느린 폰은 스스로 낮춤
     const r=box.getBoundingClientRect();
     W=r.width; H=r.height;
     cv.width=W*DPR; cv.height=H*DPR;
     ctx.setTransform(DPR,0,0,DPR,0,0);
   }
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', ()=>{ resize(); wake(400); });
 
   let cur=PITCHES[0];
   let view='front';
@@ -1295,6 +1337,20 @@ return {
   let mittLast=null;    // 미트 마지막 위치·투명도 (부드럽게 사라지게)
   let mittHide=false;   // 게임: 다음 공 자리를 고르면 잡고 있던 미트를 치움
   const MITT_R=0.105;   // 미트 반지름 (m)
+  // 시드 난수 — 게임 결과는 판마다 seed 로 (판 번호), 화면 효과는 fxRand
+  function makeRng(state){
+    let s=state|0;
+    const f=()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+    f.state=()=>s;
+    return f;
+  }
+  const fxRand=makeRng(Date.now()%1e9);
+  // 발열: 움직이는 게 있을 때만 그린다. wake(ms) 동안 그리고, 그다음엔 멈춰 쉼
+  let rafOn=false, awakeUntil=0, drawCount=0, lastFrameT=0, perfN=0, perfSum=0, dprCap=2;
+  function wake(ms){
+    awakeUntil=Math.max(awakeUntil, performance.now()+(ms||800));
+    if(!rafOn && !document.hidden){ rafOn=true; requestAnimationFrame(loop); }
+  }
   const REDUCE_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   function smooth(x){ x=Math.min(1,Math.max(0,x)); return x*x*(3-2*x); }
 
@@ -1448,15 +1504,17 @@ return {
     mode=m;
     $('real-btn').classList.toggle('active', mode==='real');
     $('study-btn').classList.toggle('active', mode==='study');
-    if(view==='grip'){ throwT=-1; return; }
+    if(view==='grip'){ throwT=-1; wake(300); return; }
     throwT=performance.now()+600;
-    knSeed=Math.random()*1000;
+    knSeed=fxRand()*1000;
     trail=[];
     path=[];
     pathDone=false;
     absCross=null;
     catchFx=null; mittHide=false;
     relFx=throwT; pathColor=cur.color; pathT=flightT(cur);
+    const fd=flightDur();
+    wake(600 + fd + Math.max(680, mode==='study' ? fd : 0) + 1500);
   }
 
   function flightDur(){
@@ -1669,7 +1727,6 @@ return {
       ctx.lineWidth=3;
       ctx.beginPath(); ctx.moveTo(lx,HOR-H*0.085); ctx.lineTo(lx,H*0.05); ctx.stroke();
       ctx.save();
-      ctx.shadowColor='#fff8dc'; ctx.shadowBlur=12;
       ctx.fillStyle='#fff3c4';
       for(let r2=0;r2<2;r2++) for(let c2=-1;c2<=1;c2++)
         ctx.fillRect(lx+c2*9-3, H*0.03+r2*9, 6,6);
@@ -1981,8 +2038,9 @@ return {
     const w=ballWorld(1);
     if(!path.length || path[path.length-1].d>0.005) pushPath(w);   // 궤적은 항상 미트에서 끝난다
     const power=Math.pow(cur.v/150,2)*(mode==='study'?0.6:1);        // 빠른 공일수록 세게 꽂힌다
-    catchFx={t0:t, X:w.X, Y:w.Y, power:power, seed:Math.random()*6};
+    catchFx={t0:t, X:w.X, Y:w.Y, power:power, seed:fxRand()*6};
     if(mode==='real') kick(3.2*power, t);
+    wake(700);
   }
   function kick(amp, t){ if(!REDUCE_MOTION) kickFx={t0:t, amp:amp}; }
 
@@ -2111,7 +2169,6 @@ return {
     const r=Math.max(4, BALL_R_M*p.s);
     ctx.save();
     ctx.strokeStyle=col;
-    ctx.shadowColor=col; ctx.shadowBlur=10;
     ctx.lineWidth=2.5;
     ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2); ctx.stroke();
     ctx.lineWidth=1.5;
@@ -2606,8 +2663,7 @@ return {
     ctx.save();
     ctx.translate(x,y);
     // 구종 색 글로우 (공 식별용 유지)
-    ctx.shadowColor=col;
-    ctx.shadowBlur=Math.min(16, r*1.2);
+    if(r>2.5){ ctx.globalAlpha=0.30; ctx.fillStyle=col; ctx.beginPath(); ctx.arc(0,0,r*1.35,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1; }   // 구종 색 테두리빛 (흐림 대신)
     // 공 본체 — 흰 야구공 셰이딩
     const bg=ctx.createRadialGradient(-r*0.35,-r*0.35,r*0.1, 0,0,r);
     bg.addColorStop(0,'#ffffff');
@@ -2617,7 +2673,6 @@ return {
     ctx.arc(0,0,r,0,Math.PI*2);
     ctx.fillStyle=bg;
     ctx.fill();
-    ctx.shadowBlur=0;
     // 구종 색 테두리 링
     if(r>3){
       ctx.strokeStyle=col;
@@ -2682,7 +2737,15 @@ return {
     else if(view==='game'){ gamePre(); drawFront(t); gameFrame(); }
     else drawGrip();
     if(kicked) ctx.restore();
-    requestAnimationFrame(loop);
+    drawCount++;
+    // 느린 폰: 40장 평균이 26ms(약 38장/초)보다 느리면 해상도를 한 단계 낮춤 (2 → 1.5 → 1)
+    if(lastFrameT && t-lastFrameT<120){
+      perfSum+=t-lastFrameT; perfN++;
+      if(perfN>=40){ const avg=perfSum/perfN; perfN=0; perfSum=0; if(avg>26 && dprCap>1){ dprCap=Math.max(1,dprCap-0.5); resize(); } }
+    }
+    lastFrameT=t;
+    if(performance.now()<awakeUntil && !document.hidden) requestAnimationFrame(loop);
+    else { rafOn=false; lastFrameT=0; }
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -2702,9 +2765,46 @@ return {
   ];
   const GAME_PITCH_MAP=Object.fromEntries(GAME_PITCHES);
 
-  // 팀·투수 선택 (localStorage 에 기억). LINEUP = 고른 상대 팀 타자 9명
+  // ───────── 저장 ─────────
+  // 모든 저장은 {sv, v, data}. sv = 저장 형식 버전. 옛 형식(1.53 까지, 값만 저장)은 migrate 가 감싸서 옮긴다.
+  // 쓸 때마다 멀쩡한 직전 본을 key+'.bak' 에 두고, 본 저장이 깨졌으면 직전 본으로 되찾는다.
+  const SAVE_VERSION=2;
+  function migrate(raw){
+    if(!raw || typeof raw!=='object') return null;
+    if(raw.sv===undefined) raw={sv:1, data:raw};      // 1: 버전 없이 값만
+    if(raw.sv===1) raw={sv:2, data:raw.data};          // 1 → 2: 값은 그대로, 감싸기만
+    return raw;
+  }
+  function loadSave(key, check){
+    for(const k of [key, key+'.bak']){
+      try{
+        const txt=localStorage.getItem(k);
+        if(txt==null) continue;
+        const raw=migrate(JSON.parse(txt));
+        if(raw && raw.data && typeof raw.data==='object' && (!check || check(raw.data))) return raw.data;
+      }catch(e){}
+    }
+    return null;
+  }
+  function writeSave(key, data){
+    try{
+      const old=localStorage.getItem(key);
+      if(old!=null){ try{ JSON.parse(old); localStorage.setItem(key+'.bak', old); }catch(e){} }
+      localStorage.setItem(key, JSON.stringify({sv:SAVE_VERSION, v:APP_VERSION, data:data}));
+      return true;
+    }catch(e){ return false; }
+  }
+  function dropSave(key){ try{ localStorage.removeItem(key); localStorage.removeItem(key+'.bak'); }catch(e){} }
+
+  // 팀·투수 선택 (저장해 둠). LINEUP = 고른 상대 팀 타자 9명
   const SETUP_KEY='pb_inning_setup';
-  const setup = Object.assign({ mode:'game', my:'kbo_all', pitcher:0, opp:'y2010' }, (()=>{ try{ return JSON.parse(localStorage.getItem(SETUP_KEY)||'{}'); }catch(e){ return {}; } })());
+  const setup = Object.assign({ mode:'game', my:'kbo_all', pitcher:0, opp:'y2010' }, loadSave(SETUP_KEY, d=>typeof d.my==='string') || {});
+  if(E){
+    if(!E.TEAMS.some(t=>t.key===setup.my)) setup.my='kbo_all';
+    if(!E.TEAMS.some(t=>t.key===setup.opp)) setup.opp='y2010';
+    if(setup.mode!=='practice') setup.mode='game';
+    setup.pitcher=Math.max(0, setup.pitcher|0);
+  }
   const teamOf = (k)=> (E ? E.TEAMS.find(t=>t.key===k) : null) || (E ? E.TEAMS[0] : null);
   let LINEUP = E ? teamOf(setup.opp).batters : [];
   function myPitcher(){ const t=teamOf(setup.my); const p=t.pitchers[Math.min(setup.pitcher, t.pitchers.length-1)]; return { name:p[0], hand:p[1], rep:p[2]||E.PITCH_TYPES, team:t }; }
@@ -2715,7 +2815,7 @@ return {
     if(setup.mode!=='practice') lefty = p.hand==='L';
     for(const [code,c] of Object.entries(gchips)) c.style.display = rep.includes(code) ? 'flex' : 'none';
     if(!rep.includes(gamePitch)){ gamePitch=rep[0]; Object.values(gchips).forEach(x=>x.classList.remove('on')); gchips[gamePitch].classList.add('on'); }
-    try{ localStorage.setItem(SETUP_KEY, JSON.stringify(setup)); }catch(e){}
+    writeSave(SETUP_KEY, setup);
   }
   function renderSetup(){
     const mk=(row, items, onKey, onClick)=>{ row.innerHTML=''; items.forEach((it,i)=>{ const c=document.createElement('div'); c.className='t-chip'+(it.on?' on':''); c.innerHTML=it.html; c.addEventListener('click',()=>{ onClick(i); renderSetup(); }); row.appendChild(c); }); };
@@ -2823,6 +2923,7 @@ return {
   function newGame(){
     game.mode='game'; $('game-hud').classList.remove('practice'); $('hand-wrap').style.display='none';
     game.prev=null; game.ghost=null;
+    game.seed=Date.now()%1e9; game.rng=makeRng(game.seed);
     game.g=E.startGame();
     game.inning=game.g.inn;
     game.scout=[];
@@ -2841,9 +2942,12 @@ return {
     const mp=myPitcher();
     showMsg('구종을 고르고 존을 누른 뒤, 투구', '상대 '+teamOf(setup.opp).name+' · 당신은 '+mp.name+' ('+(mp.hand==='L'?'좌투':'우투')+') · 9회말 3:2 1사 1·2루', '#aab2c0');
     updateHUD();
+    saveGame();
   }
 
   function showMsg(main, sub, col){
+    wake(300);
+    $('game-msg').style.visibility='';
     const m=$('game-msg');
     m.innerHTML=main+(sub?'<small>'+sub+'</small>':'');
     m.style.borderColor=col||'#3a4660';
@@ -2862,6 +2966,7 @@ return {
       for(let i=0;i<2;i++) h+='<b class="s'+(i<pa.strikes?' on':'')+'"></b>';
       document.querySelector('#game-hud .gh-count').innerHTML=h;
       document.querySelector('#game-hud .gh-bat').textContent=(lefty?'좌투':'우투')+' vs '+(batLefty?'좌타':'우타')+(game.prev?' · 앞 공 '+PT_KO[game.prev.pitchType]:' · 첫 공');
+      document.querySelector('#game-hud .gh-seed').textContent=game.seed!==undefined ? '판 #'+game.seed : '';
       return;
     }
     document.querySelector('#game-hud .gh-inn').textContent=inn.inning+'회말';
@@ -2876,6 +2981,7 @@ return {
     h+='&nbsp; S ';
     for(let i=0;i<2;i++) h+='<b class="s'+(i<pa.strikes?' on':'')+'"></b>';
     document.querySelector('#game-hud .gh-count').innerHTML=h;
+    document.querySelector('#game-hud .gh-seed').textContent=game.seed!==undefined ? '판 #'+game.seed : '';
     const bt=LINEUP[game.batterIdx%9];
     document.querySelector('#game-hud .gh-bat').textContent=(game.batterIdx%9+1)+'번 '+bt.name+' · '+(batHand(game.batterIdx)==='L'?'좌타':'우타')+(bt.hand==='S'?'(스위치)':'')+' · '+E.BATTER_TYPES[bt.type].ko+' · '+pa.history.length+'구';
   }
@@ -2921,8 +3027,8 @@ return {
     game.pa.hands=curHands();
     const prac = game.mode==='practice';
     if(prac) game.ghost = game.prev ? Object.assign({}, game.prev) : null;   // 앞 공 궤적을 흐리게 겹쳐 그림
-    const opts = prac ? {judge:absJudge, ai:false, prev:game.prev||null}
-                      : {judge:absJudge, scout:game.scout, batter:LINEUP[game.batterIdx%9].type};
+    const opts = prac ? {judge:absJudge, ai:false, prev:game.prev||null, rng:game.rng}
+                      : {judge:absJudge, scout:game.scout, batter:LINEUP[game.batterIdx%9].type, rng:game.rng};
     if(prac){ const aimPt=E.zoneTarget(zone); game.pred=E.pitchProbs(TABLE, game.pa, {pitchType:gamePitch, zone:zone}, {zone:zone, x:aimPt.x, z:aimPt.z}, opts); }
     game.grade=E.evaluatePick(TABLE, game.pa, {pitchType:gamePitch, zone:zone}, availablePitches(), opts);
     const rec=E.throwPitch(TABLE, game.pa, {pitchType:gamePitch, zone:zone}, opts);
@@ -3071,15 +3177,16 @@ return {
 
   // 맞은 공 — 앞면 통과점에서 결과에 맞는 방향으로 날아감
   function startHit(result){
-    const e=game.entry, side=batLefty?1:-1, rnd=(a,b)=>a+Math.random()*(b-a);
+    const e=game.entry, side=batLefty?1:-1, rnd=(a,b)=>a+fxRand()*(b-a);
     let v;
     if(result==='foul')        v={vx:rnd(-4,4)-side*2, vz:rnd(5,9), vd:-7};
     else if(result==='out')    v={vx:rnd(-9,9), vz:rnd(4,9), vd:18};
     else if(result==='single') v={vx:rnd(-8,8), vz:rnd(1.5,3.5), vd:24};
-    else if(result==='double') v={vx:(Math.random()<0.5?-1:1)*rnd(9,13), vz:rnd(4,6), vd:26};
+    else if(result==='double') v={vx:(fxRand()<0.5?-1:1)*rnd(9,13), vz:rnd(4,6), vd:26};
     else                       v={vx:rnd(-6,6), vz:rnd(10,13), vd:24};   // 홈런
     game.hit=Object.assign({t0:performance.now(), x:e.X, z:e.Y, d:PLATE_D, result}, v);
     kick({foul:1.5, out:2.2, single:2.6, double:3.2, hr:4.5}[result]||2, game.hit.t0);
+    wake(2000);
   }
   function drawHit(){
     const h=game.hit, t=(performance.now()-h.t0)/1000;
@@ -3159,13 +3266,14 @@ return {
     text += gl;
     if(why) text += '<span class="eff">'+why+'</span>';
     if(rec.outcome){
-      const runs=E.applyOutcome(inn, rec.outcome);
+      const runs=E.applyOutcome(inn, rec.outcome, game.rng);
       if(rec.outcome==='walk'||rec.outcome==='strikeout'){ text=RESULT_TXT[rec.outcome][0]+gl+(why?'<span class="eff">'+why+'</span>':''); col=RESULT_COL[rec.outcome]; }
       const status=E.gameStatus(game.g);
       subText = (runs ? runs+'실점 · '+game.g.us+':'+(game.g.them+inn.runs) : inn.outs+'아웃') + (exTxt ? ' · '+exTxt : '');
       if(status==='win'||status==='lose'||status==='draw'){
         game.phase='over';
         saveRecord(status);
+        dropSave(GAME_KEY);              // 끝난 판은 이어하지 않음
         showMsg(text, subText, col);
         updateHUD();
         clearTimeout(game.endTimer);
@@ -3174,7 +3282,7 @@ return {
       }
       if(status==='tied'){
         // 동점으로 이닝 종료 → 우리 공격(확률) → 다음 이닝 승부치기
-        const top=E.nextInning(game.g);
+        const top=E.nextInning(game.g, game.rng);
         game.inning=game.g.inn;
         const n=game.inning.inning;
         text='동점 · '+n+'회로'+gl;
@@ -3189,6 +3297,7 @@ return {
     showMsg(text, subText, col);
     game.phase='ready';
     updateHUD();
+    saveGame();
   }
 
   // ── 베이스·주자: 실제 거리(27m)면 화면 밖이라 1·3루는 화면 가장자리로 당겨 그림 ──
@@ -3230,6 +3339,7 @@ return {
     game.mode='practice';
     $('game-hud').classList.add('practice');
     $('hand-wrap').style.display='flex'; $('bat-btn').style.display='block';
+    game.seed=Date.now()%1e9; game.rng=makeRng(game.seed);
     game.g=null; game.inning={inning:0,outs:0,bases:[false,false,false],runs:0};   // enterGame 이 새 게임으로 착각하지 않게
     game.scout=[]; game.batterIdx=0; game.prev=null; game.ghost=null; game.pred=null;
     game.pa=E.startPA(curHands());
@@ -3241,6 +3351,7 @@ return {
     $('game-end').style.display='none';
     showMsg('구종 고르고 존을 누르면 확률이 나와요', '두 번째 공부터 앞 공과 비교한 효과가 붙어요', '#aab2c0');
     updateHUD();
+    saveGame();
   }
   function onPracticeHands(){
     if(game.mode!=='practice'){ return; }
@@ -3250,6 +3361,7 @@ return {
     showMsg('좌우를 바꿨어요 — 앞 공 기록은 지웠어요', '', '#aab2c0');
     if(game.aimZone) showPrediction(game.aimZone);
     updateHUD();
+    saveGame();
   }
   const pct=(v)=>Math.round(v*100)+'%';
   const GRADE_TXT={ best:'◎ 좋은 선택', good:'○ 괜찮음', meh:'△ 아쉬움', bad:'✕ 나쁜 선택' };
@@ -3309,6 +3421,7 @@ return {
     showMsg(text, lines.join(' · '), RESULT_COL[rec.outcome||rec.result]);
     game.phase='ready';
     updateHUD();
+    saveGame();
   }
   // 앞 공 궤적(회색 점선) + 7m 판단 지점 두 공 위치
   function drawGhost(){
@@ -3366,19 +3479,19 @@ return {
       }
     }
     end.style.display='flex';
-    $('game-msg').style.display='none';
+    $('game-msg').style.visibility='hidden';   // 자리는 남김 (캔버스가 안 움직이게)
   }
   function zoneNameFor(zone, batL){ const keep=batLefty; batLefty=batL; const t=zoneName(zone); batLefty=keep; return t; }
 
   // ── 통산 기록 (localStorage) ──
   const REC_KEY='pb_inning_record';
-  function loadRecord(){ try{ return Object.assign({win:0,lose:0,draw:0,streak:0,best:0}, JSON.parse(localStorage.getItem(REC_KEY)||'{}')); }catch(e){ return {win:0,lose:0,draw:0,streak:0,best:0}; } }
+  function loadRecord(){ return Object.assign({win:0,lose:0,draw:0,streak:0,best:0}, loadSave(REC_KEY, d=>typeof d.win==='number') || {}); }
   function saveRecord(status){
     const r=loadRecord();
     r[status]=(r[status]||0)+1;
     r.streak = status==='win' ? (r.streak||0)+1 : 0;
     r.best = Math.max(r.best||0, r.streak);
-    try{ localStorage.setItem(REC_KEY, JSON.stringify(r)); }catch(e){}
+    writeSave(REC_KEY, r);
   }
 
   // ── 맞은 공을 도감 타자 시점에서 열기: 같은 구종·같은 좌우·같은 칸 ──
@@ -3489,7 +3602,6 @@ return {
     quad([[0,g.bot],[R,g.bot],[R,B],[0,B]], col(14));  quad([[g.halfW,mid],[R,mid],[R,g.bot],[g.halfW,g.bot]], col(14));
     // ★ 카운트 잡기 최고 칸 · ◆ 결정구(2S) 최고 칸
     ctx.font='800 15px -apple-system,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-    ctx.shadowColor='rgba(0,0,0,0.8)'; ctx.shadowBlur=4;
     const bt=E.zoneTarget(h.best), bp=proj(bt.x,bt.z,0);
     const ft=E.zoneTarget(h.bestFin), fp=proj(ft.x,ft.z,0);
     if(h.best===h.bestFin){ ctx.fillStyle='rgba(255,210,59,0.95)'; ctx.fillText('★◆', bp.x, bp.y); }
@@ -3499,7 +3611,110 @@ return {
     }
     ctx.restore();
   }
+  // ───────── 이어하기 ─────────
+  const GAME_KEY='pb_inning_game';
+  function saveGame(){
+    if(!E || !game.inning) return;
+    if(game.phase==='over'){ dropSave(GAME_KEY); return; }
+    if(game.phase!=='ready') return;
+    writeSave(GAME_KEY, {
+      mode:game.mode, g:game.g, inning: game.mode==='practice' ? game.inning : null,
+      batterIdx:game.batterIdx, pa:game.pa, scout:game.scout, prev:game.prev||null,
+      seed:game.seed, rs: game.rng ? game.rng.state() : 0, pitch:gamePitch, lefty:lefty, batLefty:batLefty,
+      setup:Object.assign({}, setup), msg:$('game-msg').innerHTML, inGame: view==='game'
+    });
+  }
+  function restoreGame(){
+    if(!E || !TABLE) return false;
+    const d=loadSave(GAME_KEY, d=>d.pa && (d.mode==='practice' ? !!d.inning : !!(d.g && d.g.inn)));
+    if(!d) return false;
+    try{
+      Object.assign(setup, d.setup||{}, {mode: d.mode==='practice' ? 'practice' : 'game'});
+      applySetup();
+      game.mode = d.mode==='practice' ? 'practice' : 'game';
+      game.g = game.mode==='practice' ? null : d.g;
+      game.inning = game.mode==='practice' ? d.inning : d.g.inn;
+      game.batterIdx=d.batterIdx|0; game.pa=d.pa; game.scout=d.scout||[]; game.prev=d.prev||null; game.ghost=null; game.pred=null;
+      game.seed=d.seed; game.rng=makeRng(d.rs);
+      if(GAME_PITCH_MAP[d.pitch] && gchips[d.pitch].style.display!=='none'){ gamePitch=d.pitch; Object.values(gchips).forEach(x=>x.classList.remove('on')); gchips[gamePitch].classList.add('on'); }
+      lefty=!!d.lefty; batLefty=!!d.batLefty;
+      game.rec=null; game.hit=null; game.entry=null; game.contacted=false; game.entered=false; game.aimZone=null; gameAim=null;
+      game.phase='ready';
+      $('game-hud').classList.toggle('practice', game.mode==='practice');
+      $('game-msg').innerHTML = d.msg || '';
+      updateMatchup();
+      return !!d.inGame;
+    }catch(e){ game.inning=null; game.g=null; game.phase='idle'; dropSave(GAME_KEY); return false; }
+  }
+  // 앱을 내리거나 끌 때: 날던 공은 결과만 반영하고 판을 저장, 그리기는 멈춤
+  function onHide(){
+    if(game.phase==='flying'){ game.entered=true; game.contacted=false; game.hit=null; onArrive(); }
+    saveGame();
+  }
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden) onHide(); else wake(600); });
+  window.addEventListener('pagehide', onHide);
+  // 누르면 잠깐 깨어 그림 (화면 바뀐 걸 그리도록)
+  for(const ev of ['pointerdown','click','keydown']) document.addEventListener(ev, ()=>wake(1200), true);
+
+  // ───────── 버전·업데이트 기록·백업 ─────────
+  $('ver-btn').textContent='v'+APP_VERSION;
+  const BACKUP_KEYS=[SETUP_KEY, REC_KEY, GAME_KEY];
+  function closeAbout(){ const a=$('about'); if(a) a.remove(); }
+  function openAbout(){
+    if($('about')) return;
+    const a=document.createElement('div'); a.id='about'; a.setAttribute('role','dialog'); a.setAttribute('aria-modal','true');
+    const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    a.innerHTML='<div class="ab-box"><div class="ab-head"><b>PITCH BOOK</b><span>v'+esc(APP_VERSION)+'</span><button class="ab-close" aria-label="닫기">✕</button></div>'
+      +'<div class="ab-lb">업데이트 기록</div><ul>'+UPDATES.map(u=>'<li><span class="v">'+esc(u[0])+'</span><span class="d">'+esc(u[1])+'</span>'+esc(u[2])+'</li>').join('')+'</ul>'
+      +'<div class="ab-lb">내 기록 백업</div><div class="ab-txt">통산 승패·팀 선택·진행 중인 판을 파일 하나로 저장하고, 다른 폰이나 지운 뒤에 다시 불러와요.</div>'
+      +'<div class="ab-btns"><button class="ab-export">파일로 저장</button><button class="ab-import">파일 불러오기</button></div>'
+      +'<input type="file" class="ab-file" accept="application/json,.json" hidden><div class="ab-msg"></div></div>';
+    document.body.appendChild(a);
+    const msg=t=>{ a.querySelector('.ab-msg').textContent=t; };
+    a.addEventListener('click', e=>{ if(e.target===a) closeAbout(); });
+    a.querySelector('.ab-close').addEventListener('click', closeAbout);
+    a.querySelector('.ab-export').addEventListener('click', ()=>{ exportBackup().then(msg).catch(()=>msg('저장하지 못했어요')); });
+    a.querySelector('.ab-import').addEventListener('click', ()=>a.querySelector('.ab-file').click());
+    a.querySelector('.ab-file').addEventListener('change', ev=>{
+      const f=ev.target.files && ev.target.files[0]; if(!f) return;
+      f.text().then(txt=>{ const r=importBackup(txt); msg(r); if(r.startsWith('불러왔')) setTimeout(()=>location.reload(), 700); }).catch(()=>msg('파일을 읽지 못했어요'));
+    });
+  }
+  $('ver-btn').addEventListener('click', openAbout);
+  function backupText(){
+    saveGame();
+    const out={app:'pitch-book', v:APP_VERSION, sv:SAVE_VERSION, at:new Date().toISOString(), data:{}};
+    for(const k of BACKUP_KEYS){ try{ const t=localStorage.getItem(k); if(t!=null) out.data[k]=JSON.parse(t); }catch(e){} }
+    return JSON.stringify(out);
+  }
+  async function exportBackup(){
+    const name='pitch-book-backup-'+new Date().toISOString().slice(0,10)+'.json';
+    const blob=new Blob([backupText()], {type:'application/json'});
+    try{
+      const file=new File([blob], name, {type:'application/json'});
+      if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'PITCH BOOK 백업'}); return '공유 창으로 보냈어요 — 파일에 저장을 고르세요'; }
+    }catch(e){ if(e && e.name==='AbortError') return '취소했어요'; }
+    const url=URL.createObjectURL(blob), link=document.createElement('a');
+    link.href=url; link.download=name; document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 5000);
+    return '저장했어요: '+name;
+  }
+  function importBackup(txt){
+    let o; try{ o=JSON.parse(txt); }catch(e){ return '백업 파일이 아니에요 (읽을 수 없음)'; }
+    if(!o || o.app!=='pitch-book' || !o.data || typeof o.data!=='object') return '이 앱의 백업 파일이 아니에요';
+    let n=0;
+    for(const k of BACKUP_KEYS){
+      if(!(k in o.data)) continue;
+      const raw=migrate(o.data[k]);
+      if(!raw || !raw.data || typeof raw.data!=='object') continue;
+      try{ localStorage.setItem(k, JSON.stringify({sv:SAVE_VERSION, v:APP_VERSION, data:raw.data})); localStorage.removeItem(k+'.bak'); n++; }catch(e){ return '저장 공간이 모자라요'; }
+    }
+    if(!('pb_inning_game' in o.data)) dropSave(GAME_KEY);
+    return n ? '불러왔어요 ('+n+'개) — 다시 여는 중' : '백업 안에 불러올 기록이 없어요';
+  }
+
   window.__pb={ get game(){return game;}, tapToZone, throwGamePitch, get W(){return W;}, get H(){return H;},
+    get drawCount(){return drawCount;}, get rafOn(){return rafOn;}, get dprCap(){return dprCap;}, wake, backupText, importBackup, saveGame,
     step(){ if(game.phase==='flying'){ pathDone=true; onArrive(); } } };  // 디버그용
   $('hand-btn').addEventListener('click', ()=>{ if(view==='game' && game.inning) updateHUD(); });
 
@@ -3508,7 +3723,8 @@ return {
   updateInfo();
   updateMatchup();
   doThrow('study');
-  loop();
+  wake(1000);
+  if(restoreGame()) document.querySelector('.tab[data-v="game"]').click();
 })();
 </script>
 </body>

@@ -1,5 +1,6 @@
-// 구종 도감 — 오프라인 캐시
-const CACHE = 'pitch-v53';
+// 구종 도감 — 오프라인 캐시. 캐시 이름은 index.html 의 APP_VERSION 을 따라간다 (sw.js?v=버전 으로 등록)
+const V = new URL(self.location.href).searchParams.get('v') || '0';
+const CACHE = 'pitch-' + V;
 const CORE = ['./index.html','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install', event => {
